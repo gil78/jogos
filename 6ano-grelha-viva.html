@@ -232,6 +232,9 @@ table.xs td.mark{background:#ffd60a;outline:4px solid #16324a;outline-offset:-4p
 table.xs td.bad{background:var(--no-soft)}
 table.xs td.clk{cursor:pointer}
 table.xs td.clk:hover{background:#f0f9f3}
+table.xs td.pick,table.xs td.pick:hover{background:#cfe8ff;outline:3px dashed #1f6fd1;outline-offset:-3px}
+.pickhint{margin:6px 0 0;font-size:14.5px;color:var(--ink-soft,#4a5a52)}
+table.xs{user-select:none;-webkit-user-select:none}
 .fbar{display:flex;align-items:stretch;border:3px solid var(--line);border-radius:8px;overflow:hidden;background:#fff;min-width:0}
 .fbar .nm{font-family:var(--f-m);font-weight:700;background:#e8efe9;padding:8px 12px;border-right:2px solid var(--line);min-width:64px;text-align:center}
 .fbar .fx{font-family:var(--f-m);font-style:italic;font-weight:700;color:var(--sheet);padding:8px 10px;border-right:1px solid #c5d3c8}
@@ -798,13 +801,26 @@ function Enderecos(act){const R=[...take(["B3","C2","A5","D4","B7","C6","A2","D7
   if(it.k==="clk")$$("td.clk").forEach(td=>td.onclick=()=>{if($("#go"))return;if(td.dataset.a===it.a){sfx.ok();td.classList.add("hit");next(true)}else{tries++;sfx.no();td.classList.add("bad");setTimeout(()=>td.classList.remove("bad"),500);if(tries>=2){$(`td[data-a="${it.a}"]`).classList.add("hit");next(false)}else say(`Essa é a ${td.dataset.a}. Procurem a coluna ${it.a[0]} e desçam até à linha ${it.a.slice(1)}.`,"wrong")}});
   else $$("#op .opt").forEach(b=>b.onclick=()=>{const ok=b.dataset.v===it.a;$$("#op .opt").forEach(x=>{x.disabled=true;if(x.dataset.v===it.a)x.classList.add("right")});if(!ok)b.classList.add("wrong");ok?sfx.ok():sfx.no();next(ok)})}
  show()}
+/* clicar nas células para escrever o endereço na fórmula (arrastar = intervalo) */
+function pickCells(inp,tgt){const tb=$("#stg table.xs");if(!tb)return;let sel=null;
+ const tds=[...tb.querySelectorAll("td[data-a]")];tds.forEach(td=>{if(td.dataset.a!==tgt)td.classList.add("clk")});
+ const cell=(x,y)=>{const e=document.elementFromPoint(x,y);const td=e&&e.closest&&e.closest("td[data-a]");return td&&tb.contains(td)&&td.dataset.a!==tgt?td:null};
+ const norm=(a,b)=>{if(a===b)return a;const c1=COLS.indexOf(a[0]),c2=COLS.indexOf(b[0]),r1=+a.slice(1),r2=+b.slice(1);return COLS[Math.min(c1,c2)]+Math.min(r1,r2)+":"+COLS[Math.max(c1,c2)]+Math.max(r1,r2)};
+ const paint=()=>{let on=[];if(sel){const r=norm(sel.a,sel.b).split(":");on=rangeCells(r[0],r[1]||r[0])}tds.forEach(td=>td.classList.toggle("pick",on.includes(td.dataset.a)))};
+ const put=t=>{if(inp.disabled)return;if(!inp.value)t="="+t;const p=inp.selectionStart??inp.value.length,q=inp.selectionEnd??p;inp.value=inp.value.slice(0,p)+t+inp.value.slice(q);const c=p+t.length;inp.focus({preventScroll:true});inp.setSelectionRange(c,c);sfx.tap()};
+ tb.addEventListener("mousedown",e=>{if(e.target.closest("td.clk"))e.preventDefault()});
+ tb.addEventListener("pointerdown",e=>{const td=e.target.closest("td.clk");if(!td||inp.disabled)return;sel={a:td.dataset.a,b:td.dataset.a,id:e.pointerId,t:e.pointerType};paint()});
+ tb.addEventListener("pointermove",e=>{if(!sel||e.pointerId!==sel.id||sel.t==="touch")return;const td=cell(e.clientX,e.clientY);if(td&&td.dataset.a!==sel.b){sel.b=td.dataset.a;paint()}});
+ const end=e=>{if(!sel||e.pointerId!==sel.id)return;const r=norm(sel.a,sel.b);sel=null;paint();if(e.type==="pointerup")put(r)};
+ window.addEventListener("pointerup",end);window.addEventListener("pointercancel",end);
+}
 /* fórmulas: items [{T, tgt, q, exp, a (solução), fn?, hint}] */
 function formulaGame(act,cfg){const items=cfg.items,n=items.length;let k=0,pts=0,marks=[];const vals={};
  frame(act,cfg.intro,`<div class="stage" id="stg"></div>`);
  function show(){const it=items[k];let tries=0;const V={...cellMap(it.T),...vals};
-  $("#stg").innerHTML=`${dots(n,marks,k)}<p class="q">${it.q}</p>${sheetHtml(it.T,{tgt:it.tgt,vals})}<form id="ff" autocomplete="off"><div class="fbar"><span class="nm">${it.tgt}</span><span class="fx">fx</span><label class="vh" for="fin">Fórmula para a célula ${it.tgt}</label><input id="fin" spellcheck="false" autocapitalize="characters" placeholder="Escrevam a fórmula, começando por ="></div></form><div class="fhelp" id="fh">${(cfg.keys||["=","+","-","*","/","(",")"]).map(x=>`<button type="button" data-k="${x}">${x}</button>`).join("")}</div><div class="row" style="justify-content:flex-start"><button class="btn" id="ck">Verificar</button></div>`;
-  if(k)say(cfg.prompt||cfg.intro);const inp=$("#fin");inp.focus({preventScroll:true});
-  $$("#fh button").forEach(b=>b.onclick=()=>{const p=inp.selectionStart??inp.value.length;inp.value=inp.value.slice(0,p)+b.dataset.k+inp.value.slice(inp.selectionEnd??p);inp.focus();const q=p+b.dataset.k.length;inp.setSelectionRange(q,q);sfx.tap()});
+  $("#stg").innerHTML=`${dots(n,marks,k)}<p class="q">${it.q}</p>${sheetHtml(it.T,{tgt:it.tgt,vals})}<form id="ff" autocomplete="off"><div class="fbar"><span class="nm">${it.tgt}</span><span class="fx">fx</span><label class="vh" for="fin">Fórmula para a célula ${it.tgt}</label><input id="fin" spellcheck="false" autocapitalize="characters" placeholder="Escrevam a fórmula, começando por ="></div></form><div class="fhelp" id="fh">${(cfg.keys||["=","+","-","*","/","(",")"]).map(x=>`<button type="button" data-k="${x}">${x}</button>`).join("")}</div><p class="pickhint">Dica: cliquem numa célula para escrever o endereço na fórmula. Para um intervalo, arrastem de uma célula até outra (ou cliquem na primeira, carreguem em : e cliquem na última).</p><div class="row" style="justify-content:flex-start"><button class="btn" id="ck">Verificar</button></div>`;
+  if(k)say(cfg.prompt||cfg.intro);const inp=$("#fin");inp.focus({preventScroll:true});pickCells(inp,it.tgt);
+  $$("#fh button").forEach(b=>b.onclick=()=>{const kk=!inp.value&&/^[A-ZÁÉÍÓÚ]/.test(b.dataset.k)?"="+b.dataset.k:b.dataset.k;const p=inp.selectionStart??inp.value.length;inp.value=inp.value.slice(0,p)+kk+inp.value.slice(inp.selectionEnd??p);inp.focus();const q=p+kk.length;inp.setSelectionRange(q,q);sfx.tap()});
   const done=(ok)=>{marks[k]=ok&&!tries?1:0;vals[it.tgt]=it.exp;inp.disabled=true;$("#ck").disabled=true;$$("#fh button").forEach(b=>b.disabled=true);
    $(`td[data-a="${it.tgt}"]`).textContent=fmtN(it.exp);$(`td[data-a="${it.tgt}"]`).classList.add("hit");
    say(ok?`${praise()} A célula ${it.tgt} mostra ${fmtN(it.exp)}. ${it.why||""}`:`Uma fórmula certa é ${it.a}. ${it.why||""}`,ok?"right":"wrong",k<n-1?"Continuar":"Ver os pontos",()=>{k++;if(k<n)show();else finish(act,pts,`${marks.filter(x=>x===1).length} de ${n} fórmulas à primeira.`)})};
