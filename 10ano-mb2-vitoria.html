@@ -206,13 +206,18 @@ table.xl td.num{text-align:right}
 .typeb{font:inherit;font-weight:600;background:#fff;border:1px solid var(--line);padding:8px 13px;cursor:pointer}
 .typeb[aria-pressed=true]{background:var(--acc);color:#fff;border-color:var(--acc)}
 @media (max-width:560px){.srow{grid-template-columns:34px minmax(0,1fr) 62px 56px;min-width:0}.srow>:nth-child(3){display:none}}
+.l1x td.l1hl{background:#c9ff8a;outline:3px solid #107c41;outline-offset:-3px;font-weight:700}
+.l1x th.l1on{background:#107c41;color:#fff}
+.l1fx{margin:4px 0 8px}
+.l1fx .l1on{outline:3px solid #f0a300;outline-offset:-3px;background:#fff3c4}
+.l1x td.num{text-align:right}
 </style></head><body><canvas id="fxbg" aria-hidden="true"></canvas><canvas id="fxtop" aria-hidden="true"></canvas><div id="app"><div id="hud" hidden></div><main id="view"></main></div><script>"use strict";
 const GAME={id:"MB2",title:"=VITÓRIA()",module:"Módulo Base 2: Organização e tratamento de dados",levelWord:"Nível",finale:"A folha fecha com vitória",
  confetti:["#107c41","#c9ff8a","#f0a300","#17251c"],
  ranks:[[0,"Estagiário de Dados"],[1800,"Analista Júnior"],[3200,"Analista"],[4400,"Cientista de Dados"],[5300,"Diretor de Dados"]],
  note:"Os jogadores, as equipas e os valores são fictícios. O nível 3 tem um motor de fórmulas real, com nomes de funções em português e separador de argumentos ponto e vírgula, como no Excel em português de Portugal. Nos níveis 4 e 5, as tabelas e os gráficos são calculados em direto.",
  levels:[
- {t:"Recolha",c:"Formulários e perguntas",run:L1,min:15,learn:["O tipo de pergunta deve corresponder ao dado que se quer recolher.","Uma pergunta tendenciosa estraga os resultados.","Só se recolhem os dados pessoais necessários."],q:"Que perguntas de um inquérito podem fazer alguém sentir-se desconfortável?"},
+ {t:"Primeiros Passos",c:"A folha de cálculo",run:L1,min:15,learn:["Cada célula tem um endereço: a letra da coluna e o número da linha, como C3.","Um intervalo escreve-se com dois pontos, como B2:C4.","A caixa de nome mostra a célula selecionada; a barra de fórmulas mostra o que lá está escrito."],q:"Em que situações do dia a dia uma folha de cálculo vos poupava trabalho?"},
  {t:"Limpeza",c:"Organizar e validar dados",run:L2,min:20,learn:["Dados duplicados ou inválidos distorcem os resultados.","A mesma categoria tem de ser escrita sempre da mesma forma.","Validar os dados poupa correções no fim."],q:"Que regras de validação usariam numa coluna de idades?"},
  {t:"Fórmulas",c:"Funções e referências",run:L3,min:30,learn:["Uma fórmula começa por = e usa referências a células.","SOMA, MÉDIA, MÁXIMO, CONTAR.SE, SOMA.SE e SE resolvem a maioria dos problemas.","O símbolo $ fixa uma referência quando a fórmula é copiada."],q:"Porque é melhor escrever =SOMA(D2:D9) do que escrever o total à mão?"},
  {t:"Filtros",c:"Filtrar e ordenar",run:L4,min:20,learn:["Os filtros mostram só as linhas que cumprem critérios.","Vários filtros ao mesmo tempo são combinados.","Ordenar ajuda a encontrar máximos, mínimos e padrões."],q:"Que perguntas sobre a vossa turma se resolvem com filtros?"},
@@ -222,22 +227,29 @@ const GAME={id:"MB2",title:"=VITÓRIA()",module:"Módulo Base 2: Organização e
  start(){return `<div class="start"><div class="fxbar"><span class="nm">A1</span><span class="fxi">fx</span><span class="tx">=SOMA(dados;fórmulas;gráficos)</span></div><h1 class="logo">=VITÓRIA()</h1><p class="pitch">A Liga Escolar está um caos: dados errados, contas por fazer e gráficos enganadores. Contratou a vossa equipa de analistas para pôr tudo em ordem.</p><div class="row"><button class="btn" id="k-play" style="font-size:20px;padding:14px 28px">Entrar na folha</button><button class="btn alt" id="k-rank">Classificação</button><button class="btn alt" id="k-prof">Professor</button></div></div>`},
  hub(t){const nx=t.scores.findIndex(v=>v==null);return `<div class="wrap"><div><span class="eyebrow">${rankName(total(t))}</span><h2>Folha da época</h2></div><div class="fxbar"><span class="nm">D${N+2}</span><span class="fxi">fx</span><span class="tx">=SOMA(D2:D${N+1})</span></div><div class="sheet"><div class="srow h"><span></span><span>A</span><span>B</span><span>C</span><span>D</span></div><div class="srow"><span class="n">1</span><span><b>Nível</b></span><span><b>Competência</b></span><span><b>Estrelas</b></span><span class="v"><b>Pontos</b></span></div>${GAME.levels.map((L,i)=>{const ok=canPlay(t,i);return `<button class="srow ${i===nx&&ok?"next":""}" data-level="${i}" ${ok?"":"disabled"}><span class="n">${i+2}</span><span class="t">${L.t}</span><span>${L.c}</span><span>${t.scores[i]!=null?starRow(t.scores[i]):ok?"":"Bloqueado"}</span><span class="v">${t.scores[i]??""}</span></button>`}).join("")}<div class="srow tot"><span class="n">${N+2}</span><span>Total da equipa</span><span></span><span></span><span class="v">${total(t)}</span></div></div></div>`}
 };
-/* Nível 1 */
-const QT={mc:"Escolha múltipla",cb:"Caixas de verificação",sc:"Escala linear",sh:"Resposta curta",da:"Data",no:"Não perguntar",fx:"Reformular a pergunta"};
-const FORM=[
- ["Qual é o teu desporto preferido? (só um)","mc","Há uma lista e só se pode escolher uma opção."],
- ["Que desportos praticas? (podem ser vários)","cb","As caixas de verificação permitem várias respostas."],
- ["De 1 a 5, qual o teu grau de satisfação com os jogos?","sc","A escala linear mede a intensidade de uma opinião."],
- ["Em que dia foi o jogo?","da","O campo de data garante um formato válido."],
- ["Que nome sugeres para a mascote?","sh","A resposta é livre e curta."],
- ["Qual é o teu NIF?","no","Para um inquérito sobre desporto, este dado é desnecessário e sensível."],
- ["Qual é a morada da tua casa?","no","Não é necessária para o objetivo e identifica a pessoa."],
- ["Não concordas que a nossa equipa é claramente a melhor?","fx","A pergunta é tendenciosa: empurra a resposta."],
- ["Gostas dos jogos e dos treinos?","fx","São duas perguntas numa. Deviam ser separadas."],
- ["Qual é o teu ano de escolaridade?","mc","As opções são poucas e conhecidas."]
+/* Nível 1: primeiros passos na folha de cálculo */
+const XT=[["Equipa","Jogos","Vitórias","Pontos"],["Águias",10,7,23],["Falcões",10,5,17],["Linces",10,6,19],["Tubarões",10,3,11],["Lobos",10,4,14]];
+function miniSheet(o={}){const hl=o.hl||[],cols=["A","B","C","D"];
+ return `${o.fx!==undefined?`<div class="fxbar l1fx"><span class="nm ${o.nmHl?"l1on":""}">${esc(o.nm||"A1")}</span><span class="fxi">fx</span><span class="tx ${o.fxHl?"l1on":""}">${esc(o.fx)}</span></div>`:""}<div class="tablewrap"><table class="xl l1x"><thead><tr><th></th>${cols.map(c=>`<th class="${o.col===c?"l1on":""}">${c}</th>`).join("")}</tr></thead><tbody>${XT.map((r,y)=>`<tr><th class="${o.row===y+1?"l1on":""}">${y+1}</th>${r.map((v,x)=>{const a=cols[x]+(y+1);return `<td class="${hl.includes(a)?"l1hl":""} ${typeof v==="number"?"num":""}">${esc(o.vals&&o.vals[a]!=null?o.vals[a]:v)}</td>`}).join("")}</tr>`).join("")}</tbody></table></div>`}
+const rg=(a,b)=>{const out=[];for(let c=a.charCodeAt(0);c<=b.charCodeAt(0);c++)for(let r=+a.slice(1);r<=+b.slice(1);r++)out.push(String.fromCharCode(c)+r);return out};
+const XQ=[
+ {g:{hl:["C3"]},q:"Qual é o endereço da célula destacada?",o:["C3","3C","B3","C2"],a:0,w:"Primeiro a letra da coluna (C), depois o número da linha (3): C3."},
+ {g:{hl:["A5"]},q:"Qual é o endereço da célula destacada?",o:["A5","5A","A4","B5"],a:0,w:"Coluna A, linha 5. Na linha 5 estão os dados dos Tubarões."},
+ {g:{hl:["D2"]},q:"Que valor está na célula D2?",o:["23","7","Pontos","10"],a:0,w:"Coluna D (Pontos), linha 2 (Águias): 23 pontos."},
+ {g:{col:"B",hl:rg("B1","B6")},q:"A zona destacada, na vertical, chama-se…",o:["Coluna B","Linha B","Folha B","Livro B"],a:0,w:"As colunas são verticais e identificam-se por letras."},
+ {g:{row:4,hl:rg("A4","D4")},q:"A zona destacada, na horizontal, chama-se…",o:["Linha 4","Coluna 4","Célula 4","Intervalo 4"],a:0,w:"As linhas são horizontais e identificam-se por números."},
+ {g:{hl:rg("B2","C4")},q:"Como se escreve o intervalo destacado?",o:["B2:C4","B2-C4","B2;C4","C4:B2:B3"],a:0,w:"Um intervalo escreve-se com a primeira célula, dois pontos e a última: B2:C4."},
+ {g:{fx:"",nm:"C3",nmHl:true,hl:["C3"]},q:"Como se chama a caixa assinalada, à esquerda, que mostra C3?",o:["Caixa de nome","Barra de fórmulas","Separador da folha","Friso"],a:0,w:"A caixa de nome mostra o endereço da célula selecionada."},
+ {g:{fx:"=B2+C2",fxHl:true,nm:"E2"},q:"Onde se vê e edita o conteúdo da célula, assinalado à direita do fx?",o:["Barra de fórmulas","Caixa de nome","Barra de estado","Cabeçalho da coluna"],a:0,w:"A barra de fórmulas mostra o que está mesmo escrito na célula, incluindo as fórmulas."},
+ {q:"Um ficheiro do Excel chama-se livro. Cada separador lá dentro (Folha1, Folha2…) chama-se…",o:["Folha","Página","Diapositivo","Tabela dinâmica"],a:0,w:"Um livro pode ter várias folhas, cada uma com a sua grelha de células."},
+ {g:{hl:["A3","B3"]},q:"Porque é que «Falcões» fica encostado à esquerda e o 10 fica encostado à direita?",o:["Por defeito, o texto alinha à esquerda e os números à direita","Foi um erro de escrita","O Excel ordenou os dados","A coluna A é mais larga"],a:0,w:"É uma boa pista: se um número aparecer à esquerda, o Excel pode estar a tratá-lo como texto."},
+ {g:{fx:"",nm:"E2"},q:"Para o Excel fazer uma conta numa célula, o que se escreve primeiro?",o:["O sinal =","Um ponto final","As aspas \"","A palavra CONTA"],a:0,w:"Tudo o que começa por = é uma fórmula: por exemplo, =B2+C2."},
+ {g:{hl:["D2"],vals:{D2:"23"}},q:"Depois de escrever um valor numa célula, que tecla confirma e passa para a célula de baixo?",o:["Enter","Esc","Shift","Delete"],a:0,w:"Enter confirma e desce; Tab confirma e passa para a direita; Esc cancela."},
+ {q:"Que nome tem o pequeno quadrado no canto inferior direito da célula selecionada, que se arrasta para copiar?",o:["Alça de preenchimento","Caixa de nome","Cursor de texto","Marca de página"],a:0,w:"Ao arrastar a alça de preenchimento, o Excel copia o conteúdo ou continua sequências (1, 2, 3… ou janeiro, fevereiro…)."},
+ {g:{col:"D",hl:rg("D2","D6")},q:"Quantas células tem o intervalo D2:D6?",o:["5","4","6","2"],a:0,w:"De D2 até D6 são as linhas 2, 3, 4, 5 e 6: cinco células."}
 ];
-function L1(i,done){view.innerHTML=shell(i,"A Liga quer fazer um inquérito. Decidam como recolher cada dado. Atenção: algumas perguntas não devem seguir assim.",`<div class="panel col" id="h"></div>`);
- choice({host:$("#h"),items:shuffle(FORM),max:1000,sec:22,top:q=>`<span class="eyebrow">Pergunta do formulário</span><div class="q">${q[0]}</div>`,opts:()=>Object.keys(QT).map(v=>({v,l:QT[v]})),answer:q=>q[1],why:q=>q[2],addPts:setPts,onDone:(g,o)=>done(g,`${o} de 10 decisões certas`)})}
+function L1(i,done){view.innerHTML=shell(i,"Antes de pôr a Liga em ordem, conheçam a folha de cálculo: células, linhas, colunas, intervalos e a barra de fórmulas. Respondam depressa para ganhar mais pontos.",`<div class="panel col" id="h"></div>`);
+ choice({host:$("#h"),items:take(XQ,10),max:1000,sec:25,top:q=>`<span class="eyebrow">Primeiros passos</span><div class="q">${esc(q.q)}</div>${q.g?miniSheet(q.g):""}`,opts:q=>shuffle(q.o.map((l,k)=>({v:String(k),l:esc(l)}))),answer:q=>String(q.a),why:q=>esc(q.w),addPts:setPts,onDone:(g,o)=>done(g,`${o} de 10 respostas certas`)})}
 /* Nível 2 */
 const DIRTY=[["Nome","Idade","Cidade","Jogos","Inscrição"],
  ["Ana Rocha",16,"Sintra",12,"12/09/2026"],["Bruno Dias",17,"Lisboa",10,"13/09/2026"],["Carla Melo",150,"Sintra",8,"13/09/2026"],["Diogo Pais",16,"Amadora",11,"14/09/2026"],["Eva Lima",15,"lisboa ",9,"14/09/2026"],["Bruno Dias",17,"Lisboa",10,"13/09/2026"],["Filipe Sá",16,"Sintra",-3,"15/09/2026"],["Gil Nunes","dezasseis","Cascais",7,"15/09/2026"],["Helena Cruz",17,"Sintra",13,"32/13/2026"],["Inês Vaz",16,"",6,"16/09/2026"],["João Teles",15,"Amadora",10,"16/09/2026"]];
